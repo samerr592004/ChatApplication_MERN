@@ -1,62 +1,34 @@
-# Node modules
-node_modules/
-npm-debug.log*
-yarn-debug.log*
-yarn-error.log*
-pnpm-debug.log*
+# dependencies (bun install)
+node_modules
 
-# Environment variables
+# output
+out
+dist
+*.tgz
+
+# code coverage
+coverage
+*.lcov
+
+# logs
+logs
+_.log
+report.[0-9]_.[0-9]_.[0-9]_.[0-9]_.json
+
+# dotenv environment variable files
 .env
-.env.local
 .env.development.local
 .env.test.local
 .env.production.local
+.env.local
 
-# Build outputs
-dist/
-build/
-coverage/
+# caches
+.eslintcache
+.cache
+*.tsbuildinfo
 
-# Logs
-logs/
-*.log
-*.log.*
-pids/
-*.pid
-*.seed
-*.pid.lock
+# IntelliJ based IDEs
+.idea
 
-# System files
+# Finder (MacOS) folder config
 .DS_Store
-Thumbs.db
-
-# Editor settings
-.vscode/
-.idea/
-*.suo
-*.ntvs*
-*.njsproj
-*.sln
-
-# Temporary files
-tmp/
-temp/
-
-# Runtime data
-*.cache/
-.cache/
-*.tgz
-
-# Local test databases or uploads
-uploads/
-data/
-*.sqlite
-*.db
-
-# Debug files
-debug.log
-
-# OS-specific
-ehthumbs.db
-Icon?
-Desktop.ini
