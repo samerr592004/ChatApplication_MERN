@@ -1,8 +1,16 @@
 import Fastify from "fastify";
 import { serializerCompiler, validatorCompiler, type ZodTypeProvider } from "fastify-type-provider-zod";
+import db from "./plugin/db";
+import fastifySensible from "@fastify/sensible";
+import fastifyCookie from "@fastify/cookie";
+import fastifyJwt from "@fastify/jwt";
+import env from "./env";
+import fastifyCors from "@fastify/cors";
+import { authRoutes } from "./module/auth/auth.routes";
 
 export default function bootstrap() {
     const app = Fastify({
+        trustProxy: true,
         logger: {
             transport: {
                 target: "pino-pretty",
@@ -16,6 +24,23 @@ export default function bootstrap() {
 
     app.setSerializerCompiler(serializerCompiler)
     app.setValidatorCompiler(validatorCompiler)
+
+    app.register(fastifySensible)
+    app.register(fastifyCookie)
+    app.register(fastifyCors, {
+        credentials: true,
+        origin: env.NODE_ENV === "development" ? true : env.ORIGIN,
+        methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+        allowedHeaders: ["Content-Type", "Authorization"]
+    })
+    app.register(fastifyJwt, {
+        secret: env.JWT_SECRET
+    })
+
+    // plugins
+    app.register(db)
+
+    app.register(authRoutes, { prefix: "/api/auth" })
 
     return app;
 }

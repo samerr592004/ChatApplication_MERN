@@ -3,6 +3,8 @@ const env = {
     NODE_ENV: process.env.NODE_ENV || "development",
     ORIGIN: process.env.ORIGIN,
     JWT_SECRET: process.env.JWT_SECRET || "this-is-just-a-random-secret",
+    ACCESS_TOKEN_TTL: 15 * 60,
+    REFRESH_TOKEN_TTL: 7 * 24 * 60 * 60,
 }
 
 export default env;

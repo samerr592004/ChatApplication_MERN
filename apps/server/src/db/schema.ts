@@ -40,3 +40,6 @@ export const messageTable = pgTable("messages", {
     index("messages_sender_id_idx").on(table.senderId),
     index("messages_receiver_id_idx").on(table.receiverId)
 ])
+
+export type User = typeof usersTable.$inferSelect
+export type NewUser = typeof usersTable.$inferInsert

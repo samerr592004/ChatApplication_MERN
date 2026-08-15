@@ -7,7 +7,7 @@ export type Database = {
     pool: Pool
 }
 
-export default function connectDB() {
+export default function connectDB(): Database {
     const dbUrl = process.env.DATABASE_URL
     if (!dbUrl) {
         throw new Error("DATABASE_URL not set")
@@ -15,7 +15,7 @@ export default function connectDB() {
 
     const pool = new Pool({
         connectionString: dbUrl,
-        max: 20,
+        max: 10,
         idleTimeoutMillis: 20_000,
         connectionTimeoutMillis: 30_000,
     })
