@@ -6,8 +6,9 @@ import fastifyCookie from "@fastify/cookie";
 import fastifyJwt from "@fastify/jwt";
 import env from "./env";
 import fastifyCors from "@fastify/cors";
-import { authRoutes } from "./module/auth/auth.routes";
+import { authRoutes } from "./modules/auth/auth.routes";
 import auth from "./plugin/auth";
+import { userRoutes } from "./modules/user/user.routes";
 
 export default function bootstrap() {
     const app = Fastify({
@@ -44,6 +45,7 @@ export default function bootstrap() {
 
     // routes
     app.register(authRoutes, { prefix: "/api/auth" })
+    app.register(userRoutes, { prefix: "/api/user" })
 
     return app;
 }

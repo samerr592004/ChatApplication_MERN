@@ -6,7 +6,7 @@ import { tokensTable, usersTable, type User } from "../../db/schema";
 import { clearCookies, hashRefreshToken, issueAndSaveToken, readRefreshCookie } from "../../utils/token";
 import type { AuthorizedUser } from "../../plugin/auth";
 
-function formatUser(user: User) {
+export function formatUser(user: User) {
     return {
         id: user.id,
         fullName: user.fullName,
