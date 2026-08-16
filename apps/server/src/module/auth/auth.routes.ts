@@ -11,4 +11,17 @@ export const authRoutes = (app: FastifyInstance) => {
         "/login",
         async (req, reply) => authController.loginUser(req, reply)
     )
+
+    app.post(
+        "/logout",
+        {
+            preHandler: [app.authenticate],
+        },
+        async (req, reply) => authController.logoutUser(req, reply)
+    )
+
+    app.post(
+        "/",
+        async (req, reply) => authController.refreshUser(req, reply)
+    )
 }
