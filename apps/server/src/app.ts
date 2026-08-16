@@ -9,6 +9,7 @@ import fastifyCors from "@fastify/cors";
 import { authRoutes } from "./modules/auth/auth.routes";
 import auth from "./plugin/auth";
 import { userRoutes } from "./modules/user/user.routes";
+import fastifyMultipart from "@fastify/multipart";
 
 export default function bootstrap() {
     const app = Fastify({
@@ -37,6 +38,12 @@ export default function bootstrap() {
     })
     app.register(fastifyJwt, {
         secret: env.JWT_SECRET
+    })
+    app.register(fastifyMultipart, {
+        limits: {
+            fileSize: 5 * 1024 * 1024,
+            files: 1
+        }
     })
 
     // plugins

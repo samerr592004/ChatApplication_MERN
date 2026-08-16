@@ -17,4 +17,12 @@ export const userRoutes = (app: FastifyInstance) => {
         },
         async (req, reply) => userController.getUserById(req, reply)
     )
+
+    app.post(
+        "/upload/avatar",
+        {
+            preHandler: [app.authenticate]
+        },
+        async (req, reply) => userController.uploadUserAvatar(req, reply)
+    )
 }
