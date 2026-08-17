@@ -8,6 +8,7 @@ import env from "./env";
 import fastifyCors from "@fastify/cors";
 import { authRoutes } from "./modules/auth/auth.routes";
 import auth from "./plugin/auth";
+import realtime from "./plugin/realtime";
 import { userRoutes } from "./modules/user/user.routes";
 import { messageRoutes } from "./modules/message/message.routes";
 import fastifyMultipart from "@fastify/multipart";
@@ -42,6 +43,23 @@ export default function bootstrap() {
     app.register(fastifyJwt, {
         secret: env.JWT_SECRET
     })
+    // Routes like `PATCH .../read` carry no body; without this an empty payload
+    // with a JSON content-type is rejected as malformed.
+    app.addContentTypeParser(
+        "application/json",
+        { parseAs: "string" },
+        (_req, body, done) => {
+            const raw = typeof body === "string" ? body.trim() : ""
+            if (raw === "") return done(null, {})
+
+            try {
+                done(null, JSON.parse(raw))
+            } catch {
+                done(new Error("Invalid JSON body"), undefined)
+            }
+        }
+    )
+
     app.register(fastifyMultipart, {
         limits: {
             fileSize: 5 * 1024 * 1024,
@@ -52,6 +70,7 @@ export default function bootstrap() {
     // plugins
     app.register(db)
     app.register(auth)
+    app.register(realtime)
 
     // routes
     app.register(authRoutes, { prefix: "/api/auth" })

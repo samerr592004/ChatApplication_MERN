@@ -16,7 +16,7 @@ export const getMe = async (req: FastifyRequest, reply: FastifyReply) => {
         where: eq(usersTable.id, id)
     })
     if (!user) {
-        return reply.notFound()
+        return reply.code(404)
             .send(new AppError("User not found"))
     }
     return reply.code(200).send(
@@ -28,13 +28,13 @@ export const getUserById = async (req: FastifyRequest, reply: FastifyReply) => {
     const db = req.server.db
     const { id } = req.params as { id: string }
     if (!id) {
-        return reply.badRequest().send(new AppError("User id are required"))
+        return reply.code(400).send(new AppError("User id are required"))
     }
     const user = await db.query.usersTable.findFirst({
         where: eq(usersTable.id, id)
     })
     if (!user) {
-        return reply.notFound().send(new AppError("User not found"))
+        return reply.code(404).send(new AppError("User not found"))
     }
     return reply.code(200).send(new Response(200, formatUser(user), "User details"))
 }
@@ -45,7 +45,7 @@ export const searchUsers = async (req: FastifyRequest, reply: FastifyReply) => {
 
     const { data, success } = searchQuerySchema.safeParse(req.query)
     if (!success || !data) {
-        return reply.badRequest().send(new AppError("A search term is required"))
+        return reply.code(400).send(new AppError("A search term is required"))
     }
 
     // Escape the LIKE wildcards so a literal "%" searches for "%".
@@ -71,7 +71,7 @@ export const updateProfile = async (req: FastifyRequest, reply: FastifyReply) =>
     const { data, success, error } = updateProfileSchema.safeParse(req.body)
     if (!success || !data) {
         return reply
-            .unprocessableEntity()
+            .code(422)
             .send(new AppError(error?.issues[0]?.message ?? "Validation failed"))
     }
 
@@ -81,7 +81,7 @@ export const updateProfile = async (req: FastifyRequest, reply: FastifyReply) =>
         .returning()
 
     if (!updatedUser) {
-        return reply.notFound().send(new AppError("User not found"))
+        return reply.code(404).send(new AppError("User not found"))
     }
 
     return reply.code(200).send(new Response(200, formatUser(updatedUser), "Profile updated"))
@@ -94,13 +94,13 @@ export const uploadUserAvatar = async (req: FastifyRequest, reply: FastifyReply)
 
     if (!data) {
         return reply
-            .badRequest()
+            .code(400)
             .send(new AppError("No file uploaded"))
     }
 
     if (!data.mimetype.startsWith("image/")) {
         return reply
-            .badRequest()
+            .code(400)
             .send(new AppError("Only image files are allowed"));
     }
 
@@ -118,7 +118,7 @@ export const uploadUserAvatar = async (req: FastifyRequest, reply: FastifyReply)
     } catch (error) {
         req.log.error({ error }, "avatar upload to cloudinary failed")
         return reply
-            .internalServerError()
+            .code(500)
             .send(new AppError("Avatar upload failed"))
     }
 
@@ -129,7 +129,7 @@ export const uploadUserAvatar = async (req: FastifyRequest, reply: FastifyReply)
 
     if (!updatedUser) {
         return reply
-            .notFound()
+            .code(404)
             .send(new AppError("User not found"))
     }
 

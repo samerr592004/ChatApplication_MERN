@@ -15,8 +15,19 @@ export function ThreadView({ peerId }: { peerId: string }) {
     const { user } = useAuth()
     const [detailsOpen, setDetailsOpen] = useState(false)
 
-    const { peer, messages, loading, loadingMore, hasMore, error, send, remove, loadMore } =
-        useThread(peerId)
+    const {
+        peer,
+        messages,
+        loading,
+        loadingMore,
+        hasMore,
+        error,
+        peerTyping,
+        send,
+        remove,
+        loadMore,
+        notifyTyping,
+    } = useThread(peerId)
 
     if (error && !peer) {
         return (
@@ -38,7 +49,7 @@ export function ThreadView({ peerId }: { peerId: string }) {
 
     return (
         <div className="flex h-dvh min-w-0 flex-1 flex-col">
-            <ChatHeader peer={peer} onOpenDetails={() => setDetailsOpen(true)} />
+            <ChatHeader peer={peer} typing={peerTyping} onOpenDetails={() => setDetailsOpen(true)} />
 
             <MessageList
                 messages={messages}
@@ -47,11 +58,16 @@ export function ThreadView({ peerId }: { peerId: string }) {
                 loading={loading}
                 loadingMore={loadingMore}
                 hasMore={hasMore}
+                typing={peerTyping}
                 onLoadMore={loadMore}
                 onDelete={(id) => void remove(id).catch((err: Error) => toast.error(err.message))}
             />
 
-            <MessageInput peerName={peer.fullName} onSend={(draft) => send(draft, user.id)} />
+            <MessageInput
+                peerName={peer.fullName}
+                onSend={(draft) => send(draft, user.id)}
+                onTyping={notifyTyping}
+            />
 
             <ContactDetails peer={peer} open={detailsOpen} onOpenChange={setDetailsOpen} />
         </div>

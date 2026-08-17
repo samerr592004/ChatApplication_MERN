@@ -12,9 +12,10 @@ const MAX_ATTACHMENT_BYTES = 5 * 1024 * 1024
 type Props = {
     peerName: string
     onSend: (draft: { content?: string; attachmentUrl?: string }) => Promise<unknown>
+    onTyping: (isTyping: boolean) => void
 }
 
-export function MessageInput({ peerName, onSend }: Props) {
+export function MessageInput({ peerName, onSend, onTyping }: Props) {
     const [text, setText] = useState("")
     const [attachment, setAttachment] = useState<{ url: string; preview: string } | null>(null)
     const [uploading, setUploading] = useState(false)
@@ -22,6 +23,7 @@ export function MessageInput({ peerName, onSend }: Props) {
 
     const textarea = useRef<HTMLTextAreaElement>(null)
     const fileInput = useRef<HTMLInputElement>(null)
+    const typingIdle = useRef<ReturnType<typeof setTimeout> | null>(null)
 
     /* Grow with the content, up to ~6 lines. */
     useEffect(() => {
@@ -30,6 +32,21 @@ export function MessageInput({ peerName, onSend }: Props) {
         el.style.height = "auto"
         el.style.height = `${Math.min(el.scrollHeight, 160)}px`
     }, [text])
+
+    /* Signal typing on input, and withdraw it once the keyboard goes quiet. */
+    const handleChange = (value: string) => {
+        setText(value)
+        onTyping(value.length > 0)
+
+        if (typingIdle.current) clearTimeout(typingIdle.current)
+        typingIdle.current = setTimeout(() => onTyping(false), 2_000)
+    }
+
+    useEffect(() => {
+        return () => {
+            if (typingIdle.current) clearTimeout(typingIdle.current)
+        }
+    }, [])
 
     const pickFile = async (file: File | undefined) => {
         if (!file) return
@@ -119,7 +136,8 @@ export function MessageInput({ peerName, onSend }: Props) {
                     ref={textarea}
                     rows={1}
                     value={text}
-                    onChange={(e) => setText(e.target.value)}
+                    onChange={(e) => handleChange(e.target.value)}
+                    onBlur={() => onTyping(false)}
                     onKeyDown={(e) => {
                         if (e.key === "Enter" && !e.shiftKey) {
                             e.preventDefault()

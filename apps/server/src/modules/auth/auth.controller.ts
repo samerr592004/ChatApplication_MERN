@@ -25,7 +25,7 @@ export const registerUser = async (req: FastifyRequest, reply: FastifyReply) => 
     const { data, success } = registerSchema.safeParse(req.body)
     if (!success || !data) {
         return reply
-            .unprocessableEntity()
+            .code(422)
             .send(new AppError("Validation failed"))
     }
 
@@ -34,7 +34,7 @@ export const registerUser = async (req: FastifyRequest, reply: FastifyReply) => 
     })
     if (existingUser) {
         return reply
-            .conflict()
+            .code(409)
             .send(new AppError("Email is taken"))
     }
 
@@ -51,7 +51,7 @@ export const registerUser = async (req: FastifyRequest, reply: FastifyReply) => 
 
     if (!createdUser) {
         return reply
-            .internalServerError()
+            .code(500)
             .send(new AppError("User creation failed"))
     }
 
@@ -68,7 +68,7 @@ export const loginUser = async (req: FastifyRequest, reply: FastifyReply) => {
     const { data, success } = loginSchema.safeParse(req.body)
     if (!success || !data) {
         return reply
-            .unprocessableEntity()
+            .code(422)
             .send(new AppError("Validation failed"))
     }
 
@@ -77,14 +77,14 @@ export const loginUser = async (req: FastifyRequest, reply: FastifyReply) => {
     })
     if (!user) {
         return reply
-            .notFound()
+            .code(401)
             .send(new AppError("Invalid credentials"))
     }
 
     const isMatch = await Bun.password.verify(data.password, user.password!)
     if (!isMatch) {
         return reply
-            .badRequest()
+            .code(401)
             .send(new AppError("Invalid credentials"))
     }
 
@@ -99,7 +99,7 @@ export const logoutUser = async (req: FastifyRequest, reply: FastifyReply) => {
 
     const refreshToken = readRefreshCookie(req, reply)
     if (!refreshToken) {
-        return reply.unauthorized().send(new AppError("Login is required"))
+        return reply.code(401).send(new AppError("Login is required"))
     }
     const hashedRefreshToken = hashRefreshToken(refreshToken)
 
@@ -123,7 +123,7 @@ export const refreshUser = async (req: FastifyRequest, reply: FastifyReply) => {
     const db = req.server.db
     const refreshToken = readRefreshCookie(req, reply)
     if (!refreshToken) {
-        return reply.unauthorized().send(new AppError("Unauthorized"))
+        return reply.code(401).send(new AppError("Unauthorized"))
     }
     const hashedRefreshToken = hashRefreshToken(refreshToken)
 
@@ -148,7 +148,7 @@ export const refreshUser = async (req: FastifyRequest, reply: FastifyReply) => {
     if (!updatedRow) {
         await clearCookies(reply)
         return reply
-            .unauthorized()
+            .code(401)
             .send(new AppError("Invalid or expired refresh token"))
     }
 
@@ -158,7 +158,7 @@ export const refreshUser = async (req: FastifyRequest, reply: FastifyReply) => {
 
     if (!user) {
         return reply
-            .notFound()
+            .code(404)
             .send(new AppError("User not found"))
     }
 

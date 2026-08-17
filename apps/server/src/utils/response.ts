@@ -12,22 +12,22 @@ export class Response<T = unknown> {
     }
 }
 
-export class AppError extends Error {
+/**
+ * The error half of the response envelope — a payload, not an exception.
+ *
+ * It deliberately does not extend `Error`: `reply.send()` treats any `Error` it
+ * receives as a thrown failure and hands it to the error handler, which turns
+ * every deliberate 4xx into a 500. `Error` also makes `message` non-enumerable,
+ * so it would be dropped from the JSON body.
+ */
+export class AppError {
     readonly success: boolean
-    readonly error: Error | null
+    readonly message: string
+    readonly error: string | null
 
-    constructor(message = "Something went wrong", err?: Error) {
-        super(message)
+    constructor(message = "Something went wrong", err?: unknown) {
         this.success = false
-        this.error = err ? err : null
-
-        // `Error` defines `message` as non-enumerable, so JSON.stringify drops it
-        // and the client only ever sees `{ success, error }`. Make it serializable.
-        Object.defineProperty(this, "message", {
-            value: message,
-            enumerable: true,
-            writable: true,
-            configurable: true,
-        })
+        this.message = message
+        this.error = err instanceof Error ? err.message : null
     }
 }

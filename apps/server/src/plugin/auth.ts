@@ -29,7 +29,7 @@ const authPlugin: FastifyPluginAsync = async (app: FastifyInstance) => {
     app.decorate("authenticate", async (req: FastifyRequest, reply: FastifyReply) => {
         const token = readBearerToken(req.headers.authorization) ?? req.cookies[ACCESS_COOKIE_NAME]
         if (!token) {
-            return reply.unauthorized().send(new AppError("Unauthorized request"))
+            return reply.code(401).send(new AppError("Unauthorized request"))
         }
 
         let user: AuthorizedUser
@@ -37,7 +37,7 @@ const authPlugin: FastifyPluginAsync = async (app: FastifyInstance) => {
             user = req.server.jwt.verify<AuthorizedUser>(token)
         } catch {
             // A 401 here is what tells the client to spend its refresh token.
-            return reply.unauthorized().send(new AppError("Invalid or expired session"))
+            return reply.code(401).send(new AppError("Invalid or expired session"))
         }
 
         req.user = user

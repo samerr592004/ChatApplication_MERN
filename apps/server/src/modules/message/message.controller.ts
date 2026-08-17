@@ -19,22 +19,28 @@ const betweenUsers = (a: string, b: string) =>
         and(eq(messageTable.senderId, b), eq(messageTable.receiverId, a))
     )
 
+/** `db.execute` bypasses drizzle's column mapping, so timestamps arrive raw. */
+const toDate = (value: Date | string | null): Date | null => {
+    if (value === null) return null
+    return value instanceof Date ? value : new Date(value)
+}
+
 type ConversationRow = {
     id: string
     full_name: string
     email: string
     avatar: string
     about: string | null
-    last_seen_at: Date
+    last_seen_at: Date | string
     message_id: string | null
     sender_id: string | null
     receiver_id: string | null
     content: string | null
     attachment_url: string | null
-    read_at: Date | null
-    delivered_at: Date | null
-    created_at: Date | null
-    updated_at: Date | null
+    read_at: Date | string | null
+    delivered_at: Date | string | null
+    created_at: Date | string | null
+    updated_at: Date | string | null
     unread_count: number
 }
 
@@ -91,32 +97,36 @@ export const getConversations = async (req: FastifyRequest, reply: FastifyReply)
         ORDER BY l.created_at DESC
     `)
 
-    const conversations = rows.map((row) => ({
-        user: {
-            id: row.id,
-            fullName: row.full_name,
-            email: row.email,
-            avatar: row.avatar,
-            about: row.about,
-            lastSeenAt: row.last_seen_at,
-            isOnline: isOnline(row.last_seen_at),
-        },
-        lastMessage: row.message_id
-            ? {
-                id: row.message_id,
-                senderId: row.sender_id,
-                receiverId: row.receiver_id,
-                content: row.content,
-                attachmentUrl: row.attachment_url,
-                readAt: row.read_at,
-                deliveredAt: row.delivered_at,
-                deletedAt: null,
-                createdAt: row.created_at,
-                updatedAt: row.updated_at,
-            }
-            : null,
-        unreadCount: Number(row.unread_count),
-    }))
+    const conversations = rows.map((row) => {
+        const lastSeenAt = toDate(row.last_seen_at)
+
+        return {
+            user: {
+                id: row.id,
+                fullName: row.full_name,
+                email: row.email,
+                avatar: row.avatar,
+                about: row.about,
+                lastSeenAt,
+                isOnline: isOnline(lastSeenAt),
+            },
+            lastMessage: row.message_id
+                ? {
+                    id: row.message_id,
+                    senderId: row.sender_id,
+                    receiverId: row.receiver_id,
+                    content: row.content,
+                    attachmentUrl: row.attachment_url,
+                    readAt: toDate(row.read_at),
+                    deliveredAt: toDate(row.delivered_at),
+                    deletedAt: null,
+                    createdAt: toDate(row.created_at),
+                    updatedAt: toDate(row.updated_at),
+                }
+                : null,
+            unreadCount: Number(row.unread_count),
+        }
+    })
 
     return reply.code(200).send(new Response(200, conversations, "Conversations"))
 }
@@ -128,12 +138,12 @@ export const getThread = async (req: FastifyRequest, reply: FastifyReply) => {
 
     const params = peerParamsSchema.safeParse(req.params)
     if (!params.success) {
-        return reply.badRequest().send(new AppError("A valid user id is required"))
+        return reply.code(400).send(new AppError("A valid user id is required"))
     }
 
     const query = threadQuerySchema.safeParse(req.query)
     if (!query.success) {
-        return reply.badRequest().send(new AppError("Invalid pagination parameters"))
+        return reply.code(400).send(new AppError("Invalid pagination parameters"))
     }
 
     const { limit, before } = query.data
@@ -157,13 +167,13 @@ export const sendMessage = async (req: FastifyRequest, reply: FastifyReply) => {
 
     const params = peerParamsSchema.safeParse(req.params)
     if (!params.success) {
-        return reply.badRequest().send(new AppError("A valid user id is required"))
+        return reply.code(400).send(new AppError("A valid user id is required"))
     }
 
     const body = sendMessageSchema.safeParse(req.body)
     if (!body.success) {
         return reply
-            .unprocessableEntity()
+            .code(422)
             .send(new AppError(body.error.issues[0]?.message ?? "Validation failed"))
     }
 
@@ -173,21 +183,27 @@ export const sendMessage = async (req: FastifyRequest, reply: FastifyReply) => {
     })
 
     if (!receiver) {
-        return reply.notFound().send(new AppError("Recipient not found"))
+        return reply.code(404).send(new AppError("Recipient not found"))
     }
+
+    const realtime = req.server.realtime
 
     const [message] = await db.insert(messageTable).values({
         senderId: me,
         receiverId: receiver.id,
         content: body.data.content ?? null,
         attachmentUrl: body.data.attachmentUrl ?? null,
-        // A recipient who is currently active gets the message straight away.
-        deliveredAt: isOnline(receiver.lastSeenAt) ? new Date() : null,
+        // A recipient holding a live socket has it the moment we reply.
+        deliveredAt: realtime.isConnected(receiver.id) ? new Date() : null,
     }).returning()
 
     if (!message) {
-        return reply.internalServerError().send(new AppError("Message could not be sent"))
+        return reply.code(500).send(new AppError("Message could not be sent"))
     }
+
+    // The recipient gets the message; the sender's other tabs get it too.
+    realtime.emitTo(receiver.id, { type: "message:new", message })
+    realtime.emitTo(me, { type: "message:new", message })
 
     return reply.code(201).send(new Response(201, message, "Message sent"))
 }
@@ -198,12 +214,12 @@ export const markThreadRead = async (req: FastifyRequest, reply: FastifyReply) =
 
     const params = peerParamsSchema.safeParse(req.params)
     if (!params.success) {
-        return reply.badRequest().send(new AppError("A valid user id is required"))
+        return reply.code(400).send(new AppError("A valid user id is required"))
     }
 
     const now = new Date()
 
-    await db.update(messageTable)
+    const updated = await db.update(messageTable)
         .set({ readAt: now, deliveredAt: sql`COALESCE(${messageTable.deliveredAt}, ${now})` })
         .where(
             and(
@@ -213,6 +229,20 @@ export const markThreadRead = async (req: FastifyRequest, reply: FastifyReply) =
                 isNull(messageTable.deletedAt)
             )
         )
+        .returning({ id: messageTable.id })
+
+    if (updated.length > 0) {
+        const event = {
+            type: "message:read" as const,
+            readerId: me,
+            peerId: params.data.userId,
+            readAt: now.toISOString(),
+        }
+
+        // The sender turns their ticks blue; the reader's other tabs drop the badge.
+        req.server.realtime.emitTo(params.data.userId, event)
+        req.server.realtime.emitTo(me, event)
+    }
 
     return reply.code(200).send(new Response(200, null, "Thread marked as read"))
 }
@@ -223,7 +253,7 @@ export const deleteMessage = async (req: FastifyRequest, reply: FastifyReply) =>
 
     const params = messageIdParamsSchema.safeParse(req.params)
     if (!params.success) {
-        return reply.badRequest().send(new AppError("A valid message id is required"))
+        return reply.code(400).send(new AppError("A valid message id is required"))
     }
 
     const [deleted] = await db.update(messageTable)
@@ -235,11 +265,21 @@ export const deleteMessage = async (req: FastifyRequest, reply: FastifyReply) =>
                 isNull(messageTable.deletedAt)
             )
         )
-        .returning({ id: messageTable.id })
+        .returning({ id: messageTable.id, receiverId: messageTable.receiverId })
 
     if (!deleted) {
-        return reply.notFound().send(new AppError("Message not found"))
+        return reply.code(404).send(new AppError("Message not found"))
     }
+
+    const event = {
+        type: "message:deleted" as const,
+        id: deleted.id,
+        senderId: me,
+        receiverId: deleted.receiverId,
+    }
+
+    req.server.realtime.emitTo(deleted.receiverId, event)
+    req.server.realtime.emitTo(me, event)
 
     return reply.code(200).send(new Response(200, null, "Message deleted"))
 }
@@ -249,11 +289,11 @@ export const uploadAttachment = async (req: FastifyRequest, reply: FastifyReply)
     const data = await req.file()
 
     if (!data) {
-        return reply.badRequest().send(new AppError("No file uploaded"))
+        return reply.code(400).send(new AppError("No file uploaded"))
     }
 
     if (!data.mimetype.startsWith("image/")) {
-        return reply.badRequest().send(new AppError("Only image files are allowed"))
+        return reply.code(400).send(new AppError("Only image files are allowed"))
     }
 
     const buffer = await data.toBuffer()
@@ -269,6 +309,6 @@ export const uploadAttachment = async (req: FastifyRequest, reply: FastifyReply)
         )
     } catch (error) {
         req.log.error({ error }, "attachment upload to cloudinary failed")
-        return reply.internalServerError().send(new AppError("Attachment upload failed"))
+        return reply.code(500).send(new AppError("Attachment upload failed"))
     }
 }

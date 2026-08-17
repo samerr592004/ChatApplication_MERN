@@ -31,7 +31,7 @@ export function ChatSidebar({
 }) {
     const router = useRouter()
     const { user, logout } = useAuth()
-    const { conversations, loading, error } = useChat()
+    const { conversations, loading, error, live } = useChat()
 
     const [filter, setFilter] = useState("")
     const [newChatOpen, setNewChatOpen] = useState(false)
@@ -57,6 +57,15 @@ export function ChatSidebar({
             <header className="flex items-center justify-between gap-2 px-4 py-3.5">
                 <Wordmark />
                 <div className="flex items-center gap-0.5">
+                    {!live && (
+                        <span
+                            title="Reconnecting — messages may be delayed"
+                            className="mr-1 flex items-center gap-1.5 rounded-full bg-muted px-2 py-1 text-[0.6875rem] text-muted-foreground"
+                        >
+                            <span className="size-1.5 animate-pulse rounded-full bg-amber-500" />
+                            Reconnecting
+                        </span>
+                    )}
                     <ThemeToggle />
                     <Button
                         variant="ghost"

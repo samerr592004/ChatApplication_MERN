@@ -5,6 +5,7 @@ import { cn } from "@/lib/utils";
 import { AuthProvider } from "@/hooks/use-auth";
 import { ThemeProvider } from "@/components/theme-provider";
 import { Toaster } from "@/components/ui/sonner";
+import { SocketProvider } from "@/hooks/use-socket";
 
 const inter = Inter({ subsets: ['latin'], variable: '--font-sans' });
 
@@ -32,8 +33,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body className="min-h-full flex flex-col">
         <ThemeProvider>
           <AuthProvider>
-            {children}
-            <Toaster position="top-center" />
+            <SocketProvider>
+              {children}
+              <Toaster position="top-center" />
+            </SocketProvider>
           </AuthProvider>
         </ThemeProvider>
       </body>

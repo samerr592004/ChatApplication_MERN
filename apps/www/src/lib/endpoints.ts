@@ -67,7 +67,8 @@ export const messageApi = {
             .then(unwrap)
     },
     /** PATCH /api/message/thread/:userId/read */
-    markRead: (userId: string) => api.patch(`/message/thread/${userId}/read`).then(() => undefined),
+    markRead: (userId: string) =>
+        api.patch(`/message/thread/${userId}/read`, {}).then(() => undefined),
     /** DELETE /api/message/:id */
     remove: (id: string) => api.delete(`/message/${id}`).then(() => undefined),
 }

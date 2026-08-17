@@ -47,3 +47,6 @@ export const messageTable = pgTable("messages", {
 
 export type User = typeof usersTable.$inferSelect
 export type NewUser = typeof usersTable.$inferInsert
+
+export type Message = typeof messageTable.$inferSelect
+export type NewMessage = typeof messageTable.$inferInsert

@@ -3,6 +3,7 @@
 import { Loader2Icon } from "lucide-react"
 import { useEffect, useLayoutEffect, useRef } from "react"
 import { MessageBubble } from "@/components/chat/message-bubble"
+import { TypingBubble } from "@/components/chat/typing-indicator"
 import { Skeleton } from "@/components/ui/skeleton"
 import { UserAvatar } from "@/components/user-avatar"
 import { messageDay } from "@/lib/format"
@@ -16,6 +17,7 @@ type Props = {
     loading: boolean
     loadingMore: boolean
     hasMore: boolean
+    typing: boolean
     onLoadMore: () => void
     onDelete: (id: string) => void
 }
@@ -29,6 +31,7 @@ export function MessageList({
     loading,
     loadingMore,
     hasMore,
+    typing,
     onLoadMore,
     onDelete,
 }: Props) {
@@ -53,7 +56,7 @@ export function MessageList({
 
     useLayoutEffect(() => {
         if (pinned.current) bottom.current?.scrollIntoView({ block: "end" })
-    }, [lastId, loading])
+    }, [lastId, loading, typing])
 
     if (loading) {
         return (
@@ -119,6 +122,8 @@ export function MessageList({
                     </div>
                 )
             })}
+
+            {typing && <TypingBubble />}
 
             <div ref={bottom} />
         </div>
