@@ -40,15 +40,11 @@ export const issueAndSaveToken = async (req: FastifyRequest, reply: FastifyReply
         .cookie(REFRESH_COOKIE_NAME, refreshToken, { maxAge: env.REFRESH_TOKEN_TTL, httpOnly: true, sameSite: "lax", secure: env.NODE_ENV === "production", path: "/" })
 }
 
-export const readRefreshCookie = async (req: FastifyRequest, reply: FastifyReply): Promise<string> => {
-    const refreshToken = req.cookies[REFRESH_COOKIE_NAME]
-    if (!refreshToken) {
-        return reply.unauthorized().send(new AppError("Unauthorized request"))
-    }
-    return refreshToken
+export const readRefreshCookie = (req: FastifyRequest, reply: FastifyReply): string | undefined => {
+    return req.cookies[REFRESH_COOKIE_NAME]
 }
 
-export const clearCookies = async (reply: FastifyReply)  => {
+export const clearCookies = async (reply: FastifyReply) => {
     reply.clearCookie(ACCESS_COOKIE_NAME)
     reply.clearCookie(REFRESH_COOKIE_NAME)
 }

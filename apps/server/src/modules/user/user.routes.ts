@@ -10,6 +10,22 @@ export const userRoutes = (app: FastifyInstance) => {
         async (req, reply) => userController.getMe(req, reply)
     )
 
+    app.patch(
+        "/",
+        {
+            preHandler: [app.authenticate]
+        },
+        async (req, reply) => userController.updateProfile(req, reply)
+    )
+
+    app.get(
+        "/search",
+        {
+            preHandler: [app.authenticate]
+        },
+        async (req, reply) => userController.searchUsers(req, reply)
+    )
+
     app.get(
         "/:id",
         {

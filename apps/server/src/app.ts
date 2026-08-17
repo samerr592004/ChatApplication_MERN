@@ -1,4 +1,4 @@
-import Fastify from "fastify";
+import Fastify, { type FastifyError, type FastifyReply, type FastifyRequest } from "fastify";
 import { serializerCompiler, validatorCompiler, type ZodTypeProvider } from "fastify-type-provider-zod";
 import db from "./plugin/db";
 import fastifySensible from "@fastify/sensible";
@@ -9,7 +9,10 @@ import fastifyCors from "@fastify/cors";
 import { authRoutes } from "./modules/auth/auth.routes";
 import auth from "./plugin/auth";
 import { userRoutes } from "./modules/user/user.routes";
+import { messageRoutes } from "./modules/message/message.routes";
 import fastifyMultipart from "@fastify/multipart";
+import { notFoundHandler } from "./utils/not_found";
+import { AppError } from "./utils/response";
 
 export default function bootstrap() {
     const app = Fastify({
@@ -53,6 +56,24 @@ export default function bootstrap() {
     // routes
     app.register(authRoutes, { prefix: "/api/auth" })
     app.register(userRoutes, { prefix: "/api/user" })
+    app.register(messageRoutes, { prefix: "/api/message" })
+
+    app.setNotFoundHandler(notFoundHandler)
+    app.setErrorHandler((err: FastifyError, _req: FastifyRequest, reply: FastifyReply) => {
+        app.log.error(err)
+
+        const status = err.statusCode ?? 500
+
+        // Client errors carry a message worth showing; server errors only do
+        // outside production, where the details stay in the logs.
+        if (status < 500) {
+            return reply.code(status).send(new AppError(err.message))
+        }
+
+        return reply
+            .code(500)
+            .send(new AppError(env.NODE_ENV === "production" ? undefined : err.message))
+    })
 
     return app;
 }

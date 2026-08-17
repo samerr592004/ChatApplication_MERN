@@ -1,7 +1,10 @@
 import type { FastifyInstance, FastifyPluginAsync, FastifyReply, FastifyRequest } from "fastify";
 import fp from "fastify-plugin";
+import { eq } from "drizzle-orm";
 import { AppError } from "../utils/response";
 import { ACCESS_COOKIE_NAME } from "../utils/token";
+import { usersTable } from "../db/schema";
+import { touchPresence } from "../utils/presence";
 
 export interface AuthorizedUser {
     id: string,
@@ -29,10 +32,23 @@ const authPlugin: FastifyPluginAsync = async (app: FastifyInstance) => {
             return reply.unauthorized().send(new AppError("Unauthorized request"))
         }
 
+        let user: AuthorizedUser
         try {
-            req.user = req.server.jwt.verify<AuthorizedUser>(token)
+            user = req.server.jwt.verify<AuthorizedUser>(token)
         } catch {
-            return reply.unauthorized().send(new AppError("Unauthorized request"))
+            // A 401 here is what tells the client to spend its refresh token.
+            return reply.unauthorized().send(new AppError("Invalid or expired session"))
+        }
+
+        req.user = user
+
+        // Presence: throttled so a chatty client costs at most one write a minute.
+        if (touchPresence(user.id)) {
+            req.server.db
+                .update(usersTable)
+                .set({ lastSeenAt: new Date() })
+                .where(eq(usersTable.id, user.id))
+                .catch((error) => req.log.warn({ error }, "presence update failed"))
         }
     });
 };

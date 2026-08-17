@@ -20,5 +20,14 @@ export class AppError extends Error {
         super(message)
         this.success = false
         this.error = err ? err : null
+
+        // `Error` defines `message` as non-enumerable, so JSON.stringify drops it
+        // and the client only ever sees `{ success, error }`. Make it serializable.
+        Object.defineProperty(this, "message", {
+            value: message,
+            enumerable: true,
+            writable: true,
+            configurable: true,
+        })
     }
 }

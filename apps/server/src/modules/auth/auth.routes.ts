@@ -21,7 +21,7 @@ export const authRoutes = (app: FastifyInstance) => {
     )
 
     app.post(
-        "/",
+        "/refresh",
         async (req, reply) => authController.refreshUser(req, reply)
     )
 }

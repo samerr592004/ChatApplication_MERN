@@ -1,10 +1,13 @@
 import type { FastifyReply, FastifyRequest } from "fastify";
 import type { AuthorizedUser } from "../../plugin/auth";
-import { eq } from "drizzle-orm";
+import { and, eq, ilike, ne, or } from "drizzle-orm";
 import { usersTable } from "../../db/schema";
 import { AppError, Response } from "../../utils/response";
 import { formatUser } from "../auth/auth.controller";
 import { uploadImage } from "../../utils/cloudinary";
+import { searchQuerySchema, updateProfileSchema } from "./user.types";
+
+const SEARCH_LIMIT = 20
 
 export const getMe = async (req: FastifyRequest, reply: FastifyReply) => {
     const db = req.server.db
@@ -34,6 +37,54 @@ export const getUserById = async (req: FastifyRequest, reply: FastifyReply) => {
         return reply.notFound().send(new AppError("User not found"))
     }
     return reply.code(200).send(new Response(200, formatUser(user), "User details"))
+}
+
+export const searchUsers = async (req: FastifyRequest, reply: FastifyReply) => {
+    const db = req.server.db
+    const { id } = req.user as AuthorizedUser
+
+    const { data, success } = searchQuerySchema.safeParse(req.query)
+    if (!success || !data) {
+        return reply.badRequest().send(new AppError("A search term is required"))
+    }
+
+    // Escape the LIKE wildcards so a literal "%" searches for "%".
+    const term = `%${data.q.trim().replace(/[%_\\]/g, (char) => `\\${char}`)}%`
+
+    const users = await db.query.usersTable.findMany({
+        where: and(
+            ne(usersTable.id, id),
+            or(ilike(usersTable.fullName, term), ilike(usersTable.email, term))
+        ),
+        limit: SEARCH_LIMIT,
+    })
+
+    return reply.code(200).send(
+        new Response(200, users.map(formatUser), "Search results")
+    )
+}
+
+export const updateProfile = async (req: FastifyRequest, reply: FastifyReply) => {
+    const db = req.server.db
+    const { id } = req.user as AuthorizedUser
+
+    const { data, success, error } = updateProfileSchema.safeParse(req.body)
+    if (!success || !data) {
+        return reply
+            .unprocessableEntity()
+            .send(new AppError(error?.issues[0]?.message ?? "Validation failed"))
+    }
+
+    const [updatedUser] = await db.update(usersTable)
+        .set({ fullName: data.fullName, about: data.about?.trim() || null })
+        .where(eq(usersTable.id, id))
+        .returning()
+
+    if (!updatedUser) {
+        return reply.notFound().send(new AppError("User not found"))
+    }
+
+    return reply.code(200).send(new Response(200, formatUser(updatedUser), "Profile updated"))
 }
 
 export const uploadUserAvatar = async (req: FastifyRequest, reply: FastifyReply) => {

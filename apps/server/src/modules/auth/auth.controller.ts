@@ -5,6 +5,7 @@ import { and, eq, gt, isNull } from "drizzle-orm";
 import { tokensTable, usersTable, type User } from "../../db/schema";
 import { clearCookies, hashRefreshToken, issueAndSaveToken, readRefreshCookie } from "../../utils/token";
 import type { AuthorizedUser } from "../../plugin/auth";
+import { isOnline } from "../../utils/presence";
 
 export function formatUser(user: User) {
     return {
@@ -12,6 +13,9 @@ export function formatUser(user: User) {
         fullName: user.fullName,
         email: user.email,
         avatar: user.avatar,
+        about: user.about,
+        lastSeenAt: user.lastSeenAt,
+        isOnline: isOnline(user.lastSeenAt),
     }
 }
 
@@ -74,7 +78,7 @@ export const loginUser = async (req: FastifyRequest, reply: FastifyReply) => {
     if (!user) {
         return reply
             .notFound()
-            .send("User not found")
+            .send(new AppError("Invalid credentials"))
     }
 
     const isMatch = await Bun.password.verify(data.password, user.password!)
@@ -86,14 +90,17 @@ export const loginUser = async (req: FastifyRequest, reply: FastifyReply) => {
 
     await issueAndSaveToken(req, reply, user)
 
-    return reply.code(200).send(new Response(200, null, "Login successful"))
+    return reply.code(200).send(new Response(200, formatUser(user), "Login successful"))
 }
 
 export const logoutUser = async (req: FastifyRequest, reply: FastifyReply) => {
     const db = req.server.db
     const { id } = req.user as AuthorizedUser
 
-    const refreshToken = await readRefreshCookie(req, reply)
+    const refreshToken = readRefreshCookie(req, reply)
+    if (!refreshToken) {
+        return reply.unauthorized().send(new AppError("Login is required"))
+    }
     const hashedRefreshToken = hashRefreshToken(refreshToken)
 
     await db.update(tokensTable)
@@ -114,7 +121,10 @@ export const logoutUser = async (req: FastifyRequest, reply: FastifyReply) => {
 
 export const refreshUser = async (req: FastifyRequest, reply: FastifyReply) => {
     const db = req.server.db
-    const refreshToken = await readRefreshCookie(req, reply)
+    const refreshToken = readRefreshCookie(req, reply)
+    if (!refreshToken) {
+        return reply.unauthorized().send(new AppError("Unauthorized"))
+    }
     const hashedRefreshToken = hashRefreshToken(refreshToken)
 
     const now = new Date(Date.now())

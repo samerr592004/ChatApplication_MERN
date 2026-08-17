@@ -7,6 +7,8 @@ export const usersTable = pgTable("users", {
     password: text("password"),
     role: varchar("role", { length: 50 }).$type<"USER" | "PLATFORM">().default("USER").notNull(),
     avatar: text("avatar").notNull().default(""),
+    about: text("about"),
+    lastSeenAt: timestamp("last_seen_at", { mode: "date", withTimezone: true }).notNull().defaultNow(),
     createdAt: timestamp("created_at", { mode: "date", withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { mode: "date", withTimezone: true }).notNull().defaultNow().$onUpdateFn(() => new Date(Date.now()))
 })
@@ -38,7 +40,9 @@ export const messageTable = pgTable("messages", {
     updatedAt: timestamp("updated_at", { mode: "date", withTimezone: true }).notNull().defaultNow().$onUpdateFn(() => new Date(Date.now()))
 }, (table) => [
     index("messages_sender_id_idx").on(table.senderId),
-    index("messages_receiver_id_idx").on(table.receiverId)
+    index("messages_receiver_id_idx").on(table.receiverId),
+    // Serves the thread read: both directions of a pair, newest first.
+    index("messages_pair_created_at_idx").on(table.senderId, table.receiverId, table.createdAt),
 ])
 
 export type User = typeof usersTable.$inferSelect
